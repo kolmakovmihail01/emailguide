@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Telegram-бот с ИИ — гайд</title>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0D0D0D;
+      --card: #161616;
+      --card2: #1C1C1C;
+      --yellow: #F5D000;
+      --yellow-dim: #F5D00022;
+      --white: #F0F0F0;
+      --muted: #666;
+      --border: #2A2A2A;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--white);
+      font-family: 'Inter', sans-serif;
+      font-weight: 400;
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      padding: 56px 24px 48px;
+      max-width: 680px;
+      margin: 0 auto;
+      animation: fadeUp 0.7s ease both;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--yellow-dim);
+      border: 1px solid var(--yellow);
+      border-radius: 4px;
+      padding: 6px 12px;
+      font-family: 'Unbounded', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--yellow);
+      margin-bottom: 28px;
+    }
+
+    .badge::before {
+      content: '';
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--yellow);
+      animation: blink 1.4s ease infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    h1 {
+      font-family: 'Unbounded', sans-serif;
+      font-size: clamp(28px, 7vw, 52px);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    h1 .yellow { color: var(--yellow); }
+
+    .hero-sub {
+      font-size: 15px;
+      color: var(--muted);
+      margin-top: 18px;
+      max-width: 420px;
+      line-height: 1.65;
+    }
+
+    .hero-sub strong { color: var(--white); font-weight: 500; }
+
+    /* ── RESULT CARD ── */
+    .result-card {
+      max-width: 680px;
+      margin: 0 auto 56px;
+      padding: 0 24px;
+      animation: fadeUp 0.7s 0.1s ease both;
+    }
+
+    .result-inner {
+      background: var(--yellow);
+      border-radius: 12px;
+      padding: 22px 24px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .result-icon {
+      font-size: 28px;
+      line-height: 1;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .result-text-label {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #0D0D0D;
+      opacity: 0.5;
+      margin-bottom: 4px;
+    }
+
+    .result-text-main {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0D0D0D;
+      line-height: 1.4;
+    }
+
+    /* ── STEPS ── */
+    .steps {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    .section-label {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 16px;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.55s ease, transform 0.55s ease, border-color 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .step::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--yellow);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.4s ease;
+    }
+
+    .step:hover::before { transform: scaleX(1); }
+    .step:hover { border-color: #333; }
+    .step.visible { opacity: 1; transform: translateY(0); }
+
+    .step-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .step-num {
+      width: 36px; height: 36px;
+      background: var(--yellow-dim);
+      border: 1.5px solid var(--yellow);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Unbounded', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--yellow);
+      flex-shrink: 0;
+    }
+
+    .step-meta { flex: 1; }
+
+    .step-tag {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .step-title {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .step-body {
+      font-size: 14px;
+      color: #A0A0A0;
+      line-height: 1.75;
+    }
+
+    .step-body strong { color: var(--white); font-weight: 500; }
+
+    /* analogy box */
+    .analogy {
+      background: var(--card2);
+      border-left: 3px solid var(--yellow);
+      border-radius: 0 8px 8px 0;
+      padding: 12px 16px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: #999;
+      line-height: 1.6;
+    }
+
+    .analogy .emoji { font-size: 16px; margin-right: 6px; }
+    .analogy strong { color: var(--white); font-weight: 500; }
+
+    /* flow chips */
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    .chip {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-family: 'Unbounded', sans-serif;
+      font-weight: 700;
+      color: #CCC;
+      letter-spacing: -0.01em;
+    }
+
+    .chip.y {
+      background: var(--yellow-dim);
+      border-color: var(--yellow);
+      color: var(--yellow);
+    }
+
+    .arrow {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* tools row */
+    .tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .tool {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--white);
+    }
+
+    .tool-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--yellow);
+      flex-shrink: 0;
+    }
+
+    /* code */
+    .code {
+      background: #111;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-top: 14px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      line-height: 1.9;
+      color: #888;
+      overflow-x: auto;
+    }
+
+    .code .k { color: var(--yellow); }
+    .code .v { color: #7EC8A0; }
+    .code .c { color: #444; font-style: italic; }
+
+    /* ── FOOTER ── */
+    footer {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 0 24px 64px;
+    }
+
+    .footer-card {
+      background: var(--yellow);
+      border-radius: 14px;
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .footer-handle {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #0D0D0D;
+      opacity: 0.45;
+    }
+
+    .footer-cta {
+      font-family: 'Unbounded', sans-serif;
+      font-size: 20px;
+      font-weight: 900;
+      color: #0D0D0D;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .footer-sub {
+      font-size: 13px;
+      color: #0D0D0D;
+      opacity: 0.55;
+      margin-top: 6px;
+    }
+
+    /* ── ANIM ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="badge">Бесплатный гайд · @aikolmakov</div>
+    <h1>Как я собрал<br/>бота, который<br/><span class="yellow">пишет письма</span><br/>за меня</h1>
+    <p class="hero-sub">
+      <strong>Без кода. Без найма людей.</strong><br/>
+      Просто говоришь боту голосом — он сам пишет и отправляет письмо. Объясняю по шагам, как это работает.
+    </p>
+  </div>
+
+  <!-- RESULT -->
+  <div class="result-card">
+    <div class="result-inner">
+      <div class="result-icon">⚡</div>
+      <div>
+        <div class="result-text-label">что получится в итоге</div>
+        <div class="result-text-main">Telegram-бот → говоришь голосом → письмо само улетает на email</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEPS -->
+  <div class="steps">
+    <div class="section-label">пошаговый разбор</div>
+
+    <!-- 1 -->
+    <div class="step">
+      <div class="step-header">
+        <div class="step-num">01</div>
+        <div class="step-meta">
+          <div class="step-tag">Входная точка</div>
+          <div class="step-title">Бот слушает тебя в Телеграме</div>
+        </div>
+      </div>
+      <div class="step-body">
+        Первый блок — <strong>Telegram Trigger</strong>. Это как «ухо» бота. Как только ты пишешь или отправляешь голосовое — он просыпается и начинает работать.
+      </div>
+      <div class="analogy">
+        <span class="emoji">💡</span><strong>Простая аналогия:</strong> представь, что ты нажал кнопку вызова в лифте. Бот — это лифт, который среагировал и поехал к тебе.
+      </div>
+    </div>
+
+    <!-- 2 -->
+    <div class="step">
+      <div class="step-header">
+        <div class="step-num">02</div>
+        <div class="step-meta">
+          <div class="step-tag">Защита</div>
+          <div class="step-title">Только ты можешь им пользоваться</div>
+        </div>
+      </div>
+      <div class="step-body">
+        Бот проверяет твой <strong>ID в Телеграме</strong>. Это уникальный номер — как паспорт. Если написал кто-то чужой — бот просто ответит «пока» и ничего не сделает. Это важно, чтобы чужие не тратили твои деньги за ИИ.
+      </div>
+      <div class="flow">
+        <div class="chip y">Твой ID?</div>
+        <div class="arrow">→</div>
+        <div class="chip">✓ Работаем</div>
+        <div class="arrow">или</div>
+        <div class="chip">✗ «Пока»</div>
+      </div>
+    </div>
+
+    <!-- 3 -->
+    <div class="step">
+      <div class="step-header">
+        <div class="step-num">03</div>
+        <div class="step-meta">
+          <div class="step-tag">Развилка</div>
+          <div class="step-title">Текст или голос — бот поймёт оба</div>
+        </div>
+      </div>
+      <div class="step-body">
+        Дальше стоит <strong>Switch</strong> — как развилка на дороге. Написал текст — идёт налево. Отправил голосовое — идёт направо. Оба пути приводят к одному результату.
+      </div>
+      <div class="analogy">
+        <span class="emoji">🛣️</span>Ты едешь на машине и видишь развилку: налево в магазин, направо тоже в магазин, просто разными дорогами. Финиш один.
+      </div>
+    </div>
+
+    <!-- 4 -->
+    <div class="step">
+      <div class="step-header">
+        <div class="step-num">04</div>
+        <div class="step-meta">
+          <div class="step-tag">Голосовой путь</div>
+          <div class="step-title">Голос превращается в текст</div>
+        </div>
+      </div>
+      <div class="step-body">
+        Если отправил голосовое — бот скачивает аудиофайл и отдаёт его <strong>Whisper от OpenAI</strong>. Это та же технология, что транскрибирует подкасты и видео. Через секунду получаем обычный текст.
+      </div>
+      <div class="flow">
+        <div class="chip">🎙 Голосовое</div>
+        <div class="arrow">→</div>
+        <div class="chip">Скачать файл</div>
+        <div class="arrow">→</div>
+        <div class="chip y">Whisper</div>
+        <div class="arrow">→</div>
+        <div class="chip">📝 Текст</div>
+      </div>
+    </div>
+
+    <!-- 5 -->
+    <div class="step">
+      <div class="step-header">
+        <div class="step-num">05</div>
+        <div class="step-meta">
+          <div class="step-tag">Главный блок</div>
+          <div class="step-title">ИИ-агент пишет и отправляет письмо</div>
+        </div>
+      </div>
+      <div class="step-body">
+        Это сердце всей схемы. <strong>ИИ-агент</strong> берёт твой запрос, сам придумывает письмо и отправляет его через Gmail. Ему дано задание: всегда начинать с «Здравствуйте, имя!» и заканчивать «С уважением, Михаил.»
+      </div>
+      <div class="tools">
+        <div class="tool"><div class="tool-dot"></div>GPT-4o — пишет текст</div>
+        <div class="tool"><div class="tool-dot"></div>Память — помнит контекст чата</div>
+        <div class="tool"><div class="tool-dot"></div>Gmail — отправляет письмо</div>
+      </div>
+      <div class="analogy" style="margin-top:14px;">
+        <span class="emoji">🤖</span>Ты говоришь помощнику: <strong>«Напиши Владимиру, что встреча перенесена»</strong> — и он сам пишет нормальное человеческое письмо, не ты.
+      </div>
+    </div>
+
+    <!-- 6 -->
+    <div class="step">
+      <div class="step-header">
+        <div class="step-num">06</div>
+        <div class="step-meta">
+          <div class="step-tag">Финал</div>
+          <div class="step-title">Бот отчитывается тебе в чат</div>
+        </div>
+      </div>
+      <div class="step-body">
+        После отправки письма бот пишет тебе в Telegram: «Письмо отправлено!» Весь круг замкнулся. Ты сказал голосом — письмо ушло — ты получил подтверждение. <strong>Никаких лишних действий.</strong>
+      </div>
+      <div class="code">
+<span class="c">// Весь флоу в одну строку:</span>
+Ты → <span class="k">Telegram</span> → <span class="k">ИИ</span> → <span class="v">Gmail</span> → <span class="k">Telegram</span> → Ты
+      </div>
+    </div>
+
+  </div><!-- /steps -->
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-card">
+      <div class="footer-handle">@aikolmakov</div>
+      <div class="footer-cta">Хочешь себе такой же бот?</div>
+      <div class="footer-sub">Подписывайся — выкладываю схемы, которые реально работают и экономят время.</div>
+    </div>
+  </footer>
+
+  <script>
+    const steps = document.querySelectorAll('.step');
+    const obs = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) e.target.classList.add('visible');
+      });
+    }, { threshold: 0.1 });
+
+    steps.forEach((s, i) => {
+      s.style.transitionDelay = `${i * 0.05}s`;
+      obs.observe(s);
+    });
+  </script>
+
+</body>
+</html>
